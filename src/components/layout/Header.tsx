@@ -11,9 +11,15 @@ import {
   SignOutIcon,
   GearIcon,
   PlusIcon,
+  ShoppingCartSimpleIcon,
+  CheckCircleIcon,
+  StarIcon,
+  CurrencyDollarIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,14 +32,55 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuthStore, useCartStore, useUIStore } from "@/store";
 import { authApi } from "@/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
+
+// ─── Notification type config ────────────────────────────
+const notifConfig = {
+  order: {
+    icon: ShoppingCartSimpleIcon,
+    color: "text-blue-600",
+    bg: "bg-blue-50",
+    link: "/orders",
+  },
+  payment: {
+    icon: CurrencyDollarIcon,
+    color: "text-emerald-600",
+    bg: "bg-emerald-50",
+    link: "/orders",
+  },
+  review: {
+    icon: StarIcon,
+    color: "text-amber-600",
+    bg: "bg-amber-50",
+    link: "/vendor/products",
+  },
+  vendor: {
+    icon: CheckCircleIcon,
+    color: "text-primary",
+    bg: "bg-primary/10",
+    link: "/vendor/dashboard",
+  },
+  message: {
+    icon: ChatCircleIcon,
+    color: "text-purple-600",
+    bg: "bg-purple-50",
+    link: "/messages",
+  },
+};
 
 export default function Header() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, isAuthenticated, clearUser } = useAuthStore();
   const { itemCount } = useCartStore();
-  const { unreadMessages, unreadNotificationCount, notifications } =
-    useUIStore();
+  const {
+    unreadMessages,
+    unreadNotificationCount,
+    notifications,
+    markNotificationRead,
+    clearNotifications,
+  } = useUIStore();
 
   const cartCount = itemCount();
   const notifCount = unreadNotificationCount();
@@ -120,7 +167,7 @@ export default function Header() {
                   </Button>
                 </Link>
 
-                {/* Notifications */}
+                {/* ─── Notifications ───────────────────── */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="relative">
@@ -132,28 +179,111 @@ export default function Header() {
                       )}
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-80">
-                    <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
+
+                  <DropdownMenuContent align="end" className="w-80 p-0">
+                    {/* Header */}
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">
+                          Notifications
+                        </span>
+                        {notifCount > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="text-xs h-5 px-1.5"
+                          >
+                            {notifCount} new
+                          </Badge>
+                        )}
+                      </div>
+                      {notifications.length > 0 && (
+                        <button
+                          className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearNotifications();
+                          }}
+                        >
+                          <XIcon className="w-3 h-3" />
+                          Clear all
+                        </button>
+                      )}
+                    </div>
+
+                    {/* List */}
                     {notifications.length === 0 ? (
-                      <div className="py-6 text-center text-sm text-muted-foreground">
-                        No notifications yet
+                      <div className="flex flex-col items-center justify-center py-10 text-center px-4">
+                        <BellIcon
+                          className="w-8 h-8 text-muted-foreground/30 mb-2"
+                          weight="duotone"
+                        />
+                        <p className="text-sm text-muted-foreground">
+                          No notifications yet
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          You'll see order updates and alerts here
+                        </p>
                       </div>
                     ) : (
-                      notifications.slice(0, 5).map((n) => (
-                        <DropdownMenuItem
-                          key={n.id}
-                          className="relative flex flex-col items-start gap-1 py-3"
-                        >
-                          <span className="text-sm">{n.message}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(n.createdAt).toLocaleDateString()}
-                          </span>
-                          {!n.read && (
-                            <span className="w-2 h-2 bg-primary rounded-full absolute right-3 top-3" />
-                          )}
-                        </DropdownMenuItem>
-                      ))
+                      <div className="max-h-80 overflow-y-auto">
+                        {notifications.slice(0, 10).map((n, i) => {
+                          const config = notifConfig[n.type];
+                          const Icon = config.icon;
+                          return (
+                            <div key={n.id}>
+                              <DropdownMenuItem
+                                className={cn(
+                                  "flex items-start gap-3 px-4 py-3 cursor-pointer",
+                                  !n.read && "bg-primary/5",
+                                )}
+                                onClick={() => {
+                                  markNotificationRead(n.id);
+                                  navigate(config.link);
+                                }}
+                              >
+                                {/* Icon */}
+                                <div
+                                  className={cn(
+                                    "w-8 h-8 flex items-center justify-center shrink-0 mt-0.5",
+                                    config.bg,
+                                  )}
+                                >
+                                  <Icon
+                                    className={cn("w-4 h-4", config.color)}
+                                    weight="duotone"
+                                  />
+                                </div>
+
+                                {/* Content */}
+                                <div className="flex-1 min-w-0">
+                                  <p
+                                    className={cn(
+                                      "text-xs leading-relaxed",
+                                      !n.read && "font-medium",
+                                    )}
+                                  >
+                                    {n.message}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground mt-0.5">
+                                    {formatDistanceToNow(
+                                      new Date(n.createdAt),
+                                      { addSuffix: true },
+                                    )}
+                                  </p>
+                                </div>
+
+                                {/* Unread dot */}
+                                {!n.read && (
+                                  <span className="w-2 h-2 bg-primary rounded-full shrink-0 mt-1.5" />
+                                )}
+                              </DropdownMenuItem>
+                              {i < notifications.slice(0, 10).length - 1 && (
+                                <Separator />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -226,7 +356,6 @@ export default function Header() {
 
                     <DropdownMenuSeparator />
 
-                    {/* Vendor section */}
                     {user.role === "VENDOR" || user.role === "ADMIN" ? (
                       <>
                         <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
@@ -289,7 +418,6 @@ export default function Header() {
               </>
             ) : (
               <>
-                {/* Cart for guests */}
                 <Link to="/cart">
                   <Button variant="ghost" size="icon" className="relative">
                     <ShoppingCartIcon className="w-5 h-5" weight="regular" />
@@ -300,7 +428,6 @@ export default function Header() {
                     )}
                   </Button>
                 </Link>
-
                 <Link to="/login">
                   <Button variant="ghost" size="sm">
                     Sign in
