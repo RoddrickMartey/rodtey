@@ -39,6 +39,7 @@ import VendorPayoutsPage from "@/pages/vendor/VendorPayoutsPage";
 import VendorSettingsPage from "@/pages/vendor/VendorSettingsPage";
 import CreateStorePage from "@/pages/vendor/CreateStorePage";
 import VendorProductImagesPage from "./pages/vendor/VendorProductImagesPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
   return (
@@ -94,6 +95,7 @@ export default function App() {
           <Route path="/vendor/create" element={<CreateStorePage />} />
         </Route>
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
